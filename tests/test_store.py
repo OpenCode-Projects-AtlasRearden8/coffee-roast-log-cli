@@ -28,7 +28,7 @@ def test_add_and_list_lot(conn):
     listed = store.list_lots(conn)
     assert len(listed) == 1
     assert listed[0]["roast_count"] == 0
-    assert listed[0]["roasted_g"] == 0
+    assert listed[0]["green_used_g"] == 0
 
 
 def test_add_lot_validates_weight_and_year(conn):
@@ -86,6 +86,8 @@ def test_roast_rejects_oversized_batch_and_bad_weights(conn):
     lot_id = _lot(conn, weight=300)
     with pytest.raises(store.RoastLogError, match="only has 300.0 g"):
         store.add_roast(conn, lot_id=lot_id, charge_weight_g=400, drop_weight_g=340)
+    with pytest.raises(store.RoastLogError, match="greater than zero"):
+        store.add_roast(conn, lot_id=lot_id, charge_weight_g=250, drop_weight_g=0)
     with pytest.raises(store.RoastLogError, match="less than charge"):
         store.add_roast(conn, lot_id=lot_id, charge_weight_g=250, drop_weight_g=250)
     with pytest.raises(store.RoastLogError, match="after total roast time"):
@@ -163,7 +165,10 @@ def test_cupping_totals_and_validation(conn):
     cuppings = store.list_cuppings(conn, roast_id)
     assert cuppings[0]["id"] == cupping_id
     assert cuppings[0]["total_score"] == 60
+    assert store.get_cupping(conn, cupping_id)["notes"] == "jasmine, lemon"
     assert store.get_roast(conn, roast_id)["avg_cup_total"] == 60
+    with pytest.raises(store.RoastLogError, match="cupping #999 does not exist"):
+        store.get_cupping(conn, 999)
     with pytest.raises(store.RoastLogError, match="between 0 and 10"):
         store.add_cupping(
             conn,

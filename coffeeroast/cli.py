@@ -239,6 +239,44 @@ def _add_roast(conn: sqlite3.Connection, args: argparse.Namespace) -> None:
     print(f"Green remaining for lot #{args.lot}: {_number(lot['remaining_weight_g'])} g")
 
 
+def _show_roast(conn: sqlite3.Connection, args: argparse.Namespace) -> None:
+    roast = store.get_roast(conn, args.roast_id)
+    print(f"Roast #{roast['id']}: {roast['lot_name']} on {roast['roast_date']}")
+    if roast["profile_name"]:
+        print(f"Profile: {roast['profile_name']}")
+    print(
+        "Weight: {:.1f} g -> {:.1f} g ({:.1f}% loss)".format(
+            float(roast["charge_weight_g"]),
+            float(roast["drop_weight_g"]),
+            float(roast["weight_loss_pct"]),
+        )
+    )
+    if roast["charge_temp_c"] is not None:
+        print(f"Charge temperature: {_number(roast['charge_temp_c'])} C")
+    if roast["drop_temp_c"] is not None:
+        print(f"Drop temperature: {_number(roast['drop_temp_c'])} C")
+    if roast["first_crack_sec"] is not None:
+        print(f"First crack: {_mmss(roast['first_crack_sec'])}")
+    if roast["total_time_sec"] is not None:
+        print(f"Total time: {_mmss(roast['total_time_sec'])}")
+    if roast["roast_level"]:
+        print(f"Roast level: {roast['roast_level']}")
+    if roast["notes"]:
+        print(f"Notes: {roast['notes']}")
+    cuppings = store.list_cuppings(conn, args.roast_id)
+    if cuppings:
+        print("Cuppings:")
+        for cupping in cuppings:
+            print(
+                f"- #{cupping['id']} on {cupping['cupped_on']}: "
+                f"{float(cupping['total_score']):.1f}/80"
+            )
+            if cupping["notes"]:
+                print(f"  {cupping['notes']}")
+    else:
+        print("Cuppings: none")
+
+
 def _add_cupping(conn: sqlite3.Connection, args: argparse.Namespace) -> None:
     cupping_id = store.add_cupping(
         conn,
@@ -263,11 +301,34 @@ def _add_cupping(conn: sqlite3.Connection, args: argparse.Namespace) -> None:
     )
 
 
+def _show_cupping(conn: sqlite3.Connection, args: argparse.Namespace) -> None:
+    cupping = store.get_cupping(conn, args.cupping_id)
+    print(
+        f"Cupping #{cupping['id']}: roast #{cupping['roast_id']} "
+        f"({cupping['lot_name']}) on {cupping['cupped_on']}"
+    )
+    for field in (
+        "aroma",
+        "flavor",
+        "acidity",
+        "body",
+        "sweetness",
+        "aftertaste",
+        "balance",
+        "overall",
+    ):
+        print(f"{field.capitalize()}: {float(cupping[field]):.1f}/10")
+    print(f"Total: {float(cupping['total_score']):.1f}/80")
+    if cupping["notes"]:
+        print(f"Notes: {cupping['notes']}")
+
+
 def _print_suggestion(conn: sqlite3.Connection, args: argparse.Namespace) -> None:
     suggestion = suggest_next_roast(conn, args.lot)
+    roast_word = "roast" if suggestion["sample_size"] == 1 else "roasts"
     print(
         f"Next-roast suggestions for {suggestion['scope']} "
-        f"({suggestion['sample_size']} roast(s), {suggestion['cupped_sample_size']} cupped)"
+        f"({suggestion['sample_size']} {roast_word}, {suggestion['cupped_sample_size']} cupped)"
     )
     if suggestion["avg_weight_loss_pct"] is not None:
         print(
@@ -384,6 +445,8 @@ def build_parser() -> argparse.ArgumentParser:
     roast_add.add_argument("--notes", default="")
     roast_list = roast_sub.add_parser("list", help="list roast batches")
     roast_list.add_argument("--lot", type=int)
+    roast_show = roast_sub.add_parser("show", help="show one roast and its cuppings")
+    roast_show.add_argument("roast_id", type=int)
 
     cupping = subparsers.add_parser("cupping", help="manage cupping scores")
     cupping_sub = cupping.add_subparsers(dest="cupping_command", required=True)
@@ -404,6 +467,8 @@ def build_parser() -> argparse.ArgumentParser:
     cupping_add.add_argument("--notes", default="")
     cupping_list = cupping_sub.add_parser("list", help="list cupping scores")
     cupping_list.add_argument("--roast", type=int)
+    cupping_show = cupping_sub.add_parser("show", help="show one cupping score")
+    cupping_show.add_argument("cupping_id", type=int)
 
     suggest = subparsers.add_parser(
         "suggest", help="suggest next-roast adjustments from prior batches"
@@ -466,11 +531,15 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
                 _add_roast(conn, args)
             elif args.roast_command == "list":
                 _print_roasts(conn, args.lot)
+            elif args.roast_command == "show":
+                _show_roast(conn, args)
         elif args.command == "cupping":
             if args.cupping_command == "add":
                 _add_cupping(conn, args)
             elif args.cupping_command == "list":
                 _print_cuppings(conn, args.roast)
+            elif args.cupping_command == "show":
+                _show_cupping(conn, args)
         elif args.command == "suggest":
             _print_suggestion(conn, args)
         elif args.command == "export":

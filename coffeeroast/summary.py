@@ -45,9 +45,10 @@ def build_local_summary(
     roasts = store.list_roasts(conn, lot_id)
     notes = _tasting_notes(conn, roasts)
 
+    roast_word = "roast" if suggestion["sample_size"] == 1 else "roasts"
     lines = [f"Roast summary for {suggestion['scope']}"]
     lines.append(
-        f"{suggestion['sample_size']} roast(s) logged; "
+        f"{suggestion['sample_size']} {roast_word} logged; "
         f"{suggestion['cupped_sample_size']} cupped."
     )
     if suggestion["avg_weight_loss_pct"] is not None:

@@ -63,13 +63,51 @@ def test_build_local_summary_includes_notes_and_stats(conn):
     lot_id = _seed(conn)
     result = summary.build_local_summary(conn, lot_id)
     assert "Roast summary for Colombia Huila" in result["text"]
-    assert "2 roast(s) logged; 2 cupped" in result["text"]
+    assert "2 roasts logged; 2 cupped" in result["text"]
     assert "Average weight loss" in result["text"]
     assert "Tasting notes:" in result["text"]
     assert "caramel finish" in result["text"]
     assert "red apple, honey" in result["text"]
     assert "Next-roast suggestions:" in result["text"]
     assert len(result["notes"]) == 4
+
+
+def test_local_summary_filters_notes_to_selected_lot(conn):
+    first_lot = _seed(conn)
+    second_lot = store.add_lot(
+        conn,
+        name="Kenya Nyeri",
+        origin="Kenya",
+        initial_weight_g=1000,
+        process="washed",
+    )
+    roast_id = store.add_roast(
+        conn,
+        lot_id=second_lot,
+        charge_weight_g=250,
+        drop_weight_g=210,
+        roast_date="2026-03-15",
+        notes="blackcurrant only",
+    )
+    store.add_cupping(
+        conn,
+        roast_id=roast_id,
+        aroma=8,
+        flavor=8,
+        acidity=8,
+        body=8,
+        sweetness=8,
+        aftertaste=8,
+        balance=8,
+        overall=8,
+        notes="blackcurrant cup",
+    )
+
+    first_summary = summary.build_local_summary(conn, first_lot)
+    second_summary = summary.build_local_summary(conn, second_lot)
+    assert "blackcurrant" not in first_summary["text"]
+    assert "blackcurrant" in second_summary["text"]
+    assert "red apple" not in second_summary["text"]
 
 
 def test_summarize_with_llm_success(monkeypatch):

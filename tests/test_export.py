@@ -76,6 +76,8 @@ def test_build_markdown_has_sections_and_suggestions(conn):
     text = build_markdown(conn)
     assert "# Coffee Roast Log" in text
     assert "## Green-bean inventory" in text
+    assert "Green used g" in text
+    assert "Roasted g" not in text
     assert "## Profiles" in text
     assert "## Roast log" in text
     assert "## Cupping scores" in text

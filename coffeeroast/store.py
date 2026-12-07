@@ -142,7 +142,7 @@ def list_lots(conn: sqlite3.Connection) -> List[Dict[str, Any]]:
         """
         SELECT l.*,
                COUNT(r.id) AS roast_count,
-               COALESCE(SUM(r.charge_weight_g), 0) AS roasted_g
+               COALESCE(SUM(r.charge_weight_g), 0) AS green_used_g
         FROM green_lots l
         LEFT JOIN roasts r ON r.lot_id = l.id
         GROUP BY l.id
@@ -226,9 +226,7 @@ def add_roast(
 ) -> int:
     lot = get_lot(conn, lot_id)
     charge = _positive_number(charge_weight_g, "charge weight")
-    drop = _non_negative_number(drop_weight_g, "drop weight")
-    if drop is None:
-        drop = 0.0
+    drop = _positive_number(drop_weight_g, "drop weight")
     if drop >= charge:
         raise RoastLogError("drop weight must be less than charge weight")
     if charge > float(lot["remaining_weight_g"]) + 1e-9:
@@ -287,6 +285,9 @@ def list_roasts(
                l.origin AS lot_origin,
                l.process AS lot_process,
                p.name AS profile_name,
+               p.charge_temp_c AS profile_charge_temp_c,
+               p.first_crack_sec AS profile_first_crack_sec,
+               p.development_sec AS profile_development_sec,
                (r.charge_weight_g - r.drop_weight_g) * 100.0 / r.charge_weight_g
                    AS weight_loss_pct,
                (SELECT AVG({CUPPING_TOTAL_SQL})
@@ -377,3 +378,14 @@ def list_cuppings(
         params.append(roast_id)
     query += " ORDER BY c.cupped_on, c.id"
     return [_row(row) for row in conn.execute(query, params).fetchall()]
+
+
+def get_cupping(conn: sqlite3.Connection, cupping_id: int) -> Dict[str, Any]:
+    matches = [
+        cupping
+        for cupping in list_cuppings(conn)
+        if int(cupping["id"]) == int(cupping_id)
+    ]
+    if not matches:
+        raise RoastLogError(f"cupping #{cupping_id} does not exist")
+    return matches[0]

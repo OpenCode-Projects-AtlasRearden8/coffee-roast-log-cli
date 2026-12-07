@@ -17,6 +17,12 @@ def _average(values: List[float]) -> Optional[float]:
     return sum(values) / len(values)
 
 
+def _plural(count: int, singular: str, plural: Optional[str] = None) -> str:
+    if count == 1:
+        return singular
+    return plural or f"{singular}s"
+
+
 def _confidence(cupped: int) -> str:
     if cupped >= 3:
         return "high"
@@ -87,8 +93,8 @@ def suggest_next_roast(
 
     if best is not None:
         recommendations.append(
-            "Repeat the best cupped baseline: roast #{} on {} with {} used {:.1f}% weight loss "
-            "and scored {:.1f}/80. Change only one variable next time.".format(
+            "Repeat the best cupped baseline: roast #{} on {} using {} at {:.1f}% weight "
+            "loss; it scored {:.1f}/80. Change only one variable next time.".format(
                 best["id"],
                 best["roast_date"],
                 best["lot_name"],
@@ -122,7 +128,15 @@ def suggest_next_roast(
         )
 
     first_crack = baseline["first_crack_sec"]
+    if first_crack is None:
+        first_crack = baseline["profile_first_crack_sec"]
     total_time = baseline["total_time_sec"]
+    if (
+        total_time is None
+        and first_crack is not None
+        and baseline["profile_development_sec"] is not None
+    ):
+        total_time = int(first_crack) + int(baseline["profile_development_sec"])
     if first_crack is not None and total_time is not None and int(total_time) > 0:
         development = (int(total_time) - int(first_crack)) / int(total_time) * 100.0
         if development < TARGET_DEVELOPMENT_LOW:
@@ -142,10 +156,13 @@ def suggest_next_roast(
                 f"Development time is in a reasonable range at {development:.0f}% of total roast."
             )
 
-    if baseline["charge_temp_c"] is not None:
+    charge_temp = baseline["charge_temp_c"]
+    if charge_temp is None:
+        charge_temp = baseline["profile_charge_temp_c"]
+    if charge_temp is not None:
         recommendations.append(
-            f"Start the next batch at {float(baseline['charge_temp_c']):.0f} C charge temperature, "
-            "matching the baseline roast."
+            f"Start the next batch at {float(charge_temp):.0f} C charge temperature, "
+            "matching the baseline roast or its linked profile."
         )
 
     if result["avg_cup_total"] is not None and float(result["avg_cup_total"]) < 60.0:
@@ -154,7 +171,7 @@ def suggest_next_roast(
             "cup again, and adjust one variable at a time instead of changing the whole profile."
         )
 
-    if len(cupped) < 2:
+    if len(cupped) == 1:
         recommendations.append(
             "Only one cupped roast is available, so treat these as a hypothesis rather than a trend."
         )
@@ -164,7 +181,7 @@ def suggest_next_roast(
         batches = int(green_remaining_g // batch_size) if batch_size > 0 else 0
         recommendations.append(
             f"Green inventory remaining: {green_remaining_g:.0f} g, about {batches} more "
-            f"{batch_size:.0f} g batch(es)."
+            f"{batch_size:.0f} g {_plural(batches, 'batch', 'batches')}."
         )
 
     if result["cupped_sample_size"] >= 4:

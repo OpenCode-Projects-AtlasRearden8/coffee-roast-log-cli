@@ -114,7 +114,7 @@ def build_markdown(conn: sqlite3.Connection) -> str:
                     "Process",
                     "Initial g",
                     "Remaining g",
-                    "Roasted g",
+                    "Green used g",
                     "Batches",
                 ],
                 [
@@ -125,7 +125,7 @@ def build_markdown(conn: sqlite3.Connection) -> str:
                         lot["process"],
                         _number(lot["initial_weight_g"], 1),
                         _number(lot["remaining_weight_g"], 1),
-                        _number(lot["roasted_g"], 1),
+                        _number(lot["green_used_g"], 1),
                         lot["roast_count"],
                     ]
                     for lot in lots

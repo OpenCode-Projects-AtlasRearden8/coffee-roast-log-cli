@@ -71,7 +71,7 @@ def test_suggest_uses_best_cupped_batch(conn):
     assert "Keep weight loss near 15.0%" in text
     assert "reasonable range at 24%" in text
     assert "200 C charge temperature" in text
-    assert "about 9 more 250 g batch(es)" in text
+    assert "about 9 more 250 g batches" in text
     assert round(result["avg_weight_loss_pct"], 1) == 15.7
 
 
@@ -83,6 +83,7 @@ def test_suggest_low_weight_loss_extends_development(conn):
     assert "below the 13-18% heuristic window" in text
     assert "Extend total roast time" in text
     assert "No cupping scores yet" in text
+    assert "Only one cupped roast" not in text
     assert result["confidence"] == "low"
 
 
@@ -93,6 +94,29 @@ def test_suggest_high_weight_loss_protects_acidity(conn):
     text = "\n".join(result["recommendations"])
     assert "above the 13-18% heuristic window" in text
     assert "Shorten total roast time" in text
+
+
+def test_suggest_uses_linked_profile_when_roast_timings_missing(conn):
+    lot_id = _lot(conn, weight=1000)
+    profile_id = store.add_profile(
+        conn,
+        name="Profile Fallback",
+        charge_temp_c=195,
+        first_crack_sec=480,
+        development_sec=90,
+    )
+    store.add_roast(
+        conn,
+        lot_id=lot_id,
+        charge_weight_g=250,
+        drop_weight_g=210,
+        profile_id=profile_id,
+    )
+    result = suggest_next_roast(conn, lot_id)
+    text = "\n".join(result["recommendations"])
+    assert "195 C charge temperature" in text
+    assert "linked profile" in text
+    assert "Development is only 16% of total time" in text
 
 
 def test_suggest_without_roasts(conn):

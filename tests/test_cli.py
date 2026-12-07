@@ -106,6 +106,22 @@ def test_full_cli_workflow(db_path, capsys, tmp_path):
     )
     assert "Added cupping #1 for roast #1: 64.0/80" in capsys.readouterr().out
 
+    assert _run(db_path, "roast", "show", "1") == 0
+    roast_show_out = capsys.readouterr().out
+    assert "Roast #1: Kenya Nyeri on 2026-04-01" in roast_show_out
+    assert "Profile: City" in roast_show_out
+    assert "Weight: 250.0 g -> 212.0 g (15.2% loss)" in roast_show_out
+    assert "First crack: 8:00" in roast_show_out
+    assert "Cuppings:" in roast_show_out
+    assert "blackcurrant, cola" in roast_show_out
+
+    assert _run(db_path, "cupping", "show", "1") == 0
+    cupping_show_out = capsys.readouterr().out
+    assert "Cupping #1: roast #1 (Kenya Nyeri) on 2026-04-03" in cupping_show_out
+    assert "Aroma: 8.0/10" in cupping_show_out
+    assert "Total: 64.0/80" in cupping_show_out
+    assert "blackcurrant, cola" in cupping_show_out
+
     assert _run(db_path, "lot", "show", "1") == 0
     show_out = capsys.readouterr().out
     assert "Lot #1: Kenya Nyeri" in show_out
@@ -124,11 +140,13 @@ def test_full_cli_workflow(db_path, capsys, tmp_path):
     assert _run(db_path, "suggest", "--lot", "1") == 0
     suggest_out = capsys.readouterr().out
     assert "Next-roast suggestions for Kenya Nyeri" in suggest_out
+    assert "1 roast, 1 cupped" in suggest_out
     assert "Confidence: low" in suggest_out
 
     assert _run(db_path, "summarize", "--lot", "1") == 0
     summary_out = capsys.readouterr().out
     assert "Roast summary for Kenya Nyeri" in summary_out
+    assert "1 roast logged; 1 cupped." in summary_out
     assert "Tasting notes:" in summary_out
 
     export_path = tmp_path / "export.csv"
